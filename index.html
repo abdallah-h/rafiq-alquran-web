@@ -79,6 +79,16 @@
   .acct-err{color:#b3372b}
   /* web version: phone-only settings (reminders, keep screen on) are hidden */
   html:not(.is-native) .native-only{display:none}
+  /* notification timing + sound */
+  #azBox{border-top:1px solid var(--line);background:var(--surface2)}
+  #azBox[hidden],.sound-row[hidden],.set[hidden]{display:none}
+  .set.col{flex-direction:column;align-items:stretch}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips label{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:14px;cursor:pointer}
+  .chips input{accent-color:var(--accent);margin:0}
+  .chips label:has(input:checked){border-color:var(--accent);color:var(--accent);font-weight:600}
+  .set select{font:inherit;color:var(--ink);background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:6px 8px;max-width:48%}
+  .pickbtn{font:inherit;font-size:14px;color:var(--accent);background:none;border:1px solid var(--line);border-radius:10px;padding:6px 14px;cursor:pointer;flex:none}
   /* in-app confirm (WebView confirm() is grey with English OK/CANCEL). Never focus() a button in it: a focused
      element let the Android WebView take the Back key and close the app. */
   .dlg{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(10,14,12,.55)}
@@ -141,8 +151,21 @@
     <h3>الإعدادات</h3>
     <label class="set native-only"><span><b>تذكير يومي بالمراجعة</b><small>إشعار كل يوم بعدد مراجعات الحفظ اللي عليها الدور</small></span><input type="checkbox" class="sw" id="remOn"></label>
     <label class="set" id="remTimeRow" hidden><span><b>ميعاد التذكير</b><small>ممكن يتأخر دقايق قليلة عشان البطارية</small></span><input type="time" id="remTime" value="20:00"></label>
+    <div class="set sound-row" id="remSoundRow" hidden><span><b>صوت التذكير</b><small id="remSoundTxt"></small></span><button type="button" class="pickbtn" data-sound="review">غيّر</button></div>
     <div class="note" id="remNote" hidden>الإشعارات مقفولة للتطبيق. <button type="button" id="remSettings">افتح إعدادات الإشعارات</button></div>
-    <label class="set native-only"><span><b>تنبيهات الأذكار</b><small>بعد كل صلاة، وقبل ميعاد نومك — حتى والتطبيق مقفول. المدينة والميعاد من إعدادات الأذكار</small></span><input type="checkbox" class="sw" id="azOn"></label>
+    <label class="set native-only"><span><b>تنبيهات الأذكار</b><small>بعد الصلاة، وقبل ميعاد نومك — حتى والتطبيق مقفول</small></span><input type="checkbox" class="sw" id="azOn"></label>
+    <div id="azBox" hidden>
+      <div class="set col"><span><b>بعد أنهي صلاة؟</b><small>الفجر فيها أذكار الصباح، والعصر فيها أذكار المساء</small></span>
+        <div class="chips" id="azPrayers"></div></div>
+      <label class="set"><span><b>بعد الصلاة بـ</b><small>نفس الإعداد اللي في قسم الأذكار</small></span>
+        <select id="azAfter"><option value="0">على طول</option><option value="5">٥ دقايق</option><option value="10">١٠ دقايق</option><option value="15">١٥ دقيقة</option><option value="20">٢٠ دقيقة</option><option value="30">٣٠ دقيقة</option><option value="45">٤٥ دقيقة</option></select></label>
+      <label class="set"><span><b>المدينة</b><small>مواقيت الصلاة بتتحسب لها</small></span><select id="azCity"></select></label>
+      <label class="set"><span><b>تذكير أذكار النوم</b></span><input type="checkbox" class="sw" id="azSleep"></label>
+      <label class="set" id="azSleepRow1"><span><b>ميعاد نومك</b></span><input type="time" id="azBed" value="23:00"></label>
+      <label class="set" id="azSleepRow2"><span><b>قبل النوم بـ</b></span>
+        <select id="azBefore"><option value="5">٥ دقايق</option><option value="10">١٠ دقايق</option><option value="15">١٥ دقيقة</option><option value="30">نص ساعة</option><option value="60">ساعة</option></select></label>
+      <div class="set sound-row" id="azSoundRow" hidden><span><b>صوت تنبيهات الأذكار</b><small id="azSoundTxt"></small></span><button type="button" class="pickbtn" data-sound="azkar">غيّر</button></div>
+    </div>
     <label class="set native-only"><span><b>الشاشة تفضل منورة</b><small>وإنت بتقرا التفسير أو بتسمّع</small></span><input type="checkbox" class="sw" id="screenOn"></label>
   </section>
 
@@ -210,11 +233,46 @@ function goBack(){if(dlgResolve){closeDialog(false);return true;}return false;}
   on.onchange=apply;time.onchange=apply;
   document.getElementById("remSettings").onclick=()=>window.MZNative&&MZNative.openNotificationSettings();
   scr.onchange=()=>S.save("screen",scr.checked);
-  // Azkar reminders: same permission rule — asked only when switched on
-  const az=document.getElementById("azOn");az.checked=!!S.load("azkarRemind",{on:false}).on;
+  // Azkar reminders: same permission rule — asked only when switched on. Timing: which prayers / sleep reminder here
+  // (rafiq:azkarRemind); minutes after prayer, city and bedtime are Azkar's own settings (adhkar.prefs), shared with it.
+  const $=id=>document.getElementById(id),az=$("azOn"),box=$("azBox");
+  const PN={fajr:"الفجر",dhuhr:"الظهر",asr:"العصر",maghrib:"المغرب",isha:"العشاء"};
+  const azGet=()=>Object.assign({on:false,prayers:{},sleep:true,sleepBefore:15},S.load("azkarRemind",{}));
+  const prefs=()=>{let p={};try{p=JSON.parse(localStorage.getItem("adhkar.prefs"))||{}}catch(e){}return Object.assign({city:0,after:10,bed:"23:00"},p)};
+  const setPrefs=ch=>{let p={};try{p=JSON.parse(localStorage.getItem("adhkar.prefs"))||{}}catch(e){}localStorage.setItem("adhkar.prefs",JSON.stringify(Object.assign(p,ch)))};
+  const replan=()=>{if(window.MZNative)MZNative.rescheduleAll()};
+  $("azPrayers").innerHTML=Object.keys(PN).map(k=>`<label><input type="checkbox" data-p="${k}">${PN[k]}</label>`).join("");
+  const fillCities=()=>{if(window.AdhkarTimes&&!$("azCity").options.length)$("azCity").innerHTML=AdhkarTimes.CITIES.map((c,i)=>`<option value="${i}">${c[0]}</option>`).join("")};
+  function azDraw(){
+    const a=azGet(),p=prefs();az.checked=!!a.on;box.hidden=!a.on;
+    box.querySelectorAll("[data-p]").forEach(cb=>cb.checked=a.prayers[cb.dataset.p]!==false);
+    $("azAfter").value=String(p.after);$("azCity").value=String(p.city);$("azBed").value=p.bed||"23:00";
+    $("azSleep").checked=a.sleep!==false;$("azBefore").value=String(a.sleepBefore);
+    $("azSleepRow1").hidden=$("azSleepRow2").hidden=a.sleep===false;
+  }
+  const azSave=ch=>{S.save("azkarRemind",Object.assign(azGet(),ch));azDraw();replan();};
   az.onchange=async()=>{let on=az.checked;note.hidden=true;
-    if(on&&window.MZNative&&S.isNative&&!(await MZNative.ensurePermission())){on=false;az.checked=false;note.hidden=false;}
-    S.save("azkarRemind",{on});if(window.MZNative)MZNative.rescheduleAll();};
+    if(on&&window.MZNative&&S.isNative&&!(await MZNative.ensurePermission())){on=false;note.hidden=false;}
+    azSave({on});};
+  $("azPrayers").onchange=()=>{const pr={};box.querySelectorAll("[data-p]").forEach(cb=>pr[cb.dataset.p]=cb.checked);azSave({prayers:pr});};
+  $("azSleep").onchange=()=>azSave({sleep:$("azSleep").checked});
+  $("azBefore").onchange=()=>azSave({sleepBefore:+$("azBefore").value});
+  $("azAfter").onchange=()=>{setPrefs({after:+$("azAfter").value});replan();};
+  $("azCity").onchange=()=>{setPrefs({city:+$("azCity").value});replan();};
+  $("azBed").onchange=()=>{setPrefs({bed:$("azBed").value||"23:00"});replan();};
+  // the prayer-times and phone scripts load further down the page: draw once everything has loaded
+  fillCities();azDraw();
+
+  // notification sound per kind: Android's own picker (it has preview, «الافتراضي» and «صامت»)
+  const hasSnd=()=>!!(window.MZNative&&MZNative.hasSounds&&MZNative.hasSounds());
+  const sndName=k=>{const s=(window.MZNative&&MZNative.getSounds?MZNative.getSounds():{})[k]||{};return !s.uri?"صوت الإشعارات الافتراضي":s.uri==="silent"?"صامت (اهتزاز بس)":(s.title||"صوت مختار")};
+  function sndDraw(){
+    $("remSoundRow").hidden=!hasSnd()||!on.checked;$("azSoundRow").hidden=!hasSnd();
+    $("remSoundTxt").textContent=sndName("review");$("azSoundTxt").textContent=sndName("azkar");
+  }
+  document.querySelectorAll("[data-sound]").forEach(b=>b.onclick=async()=>{await MZNative.pickSound(b.dataset.sound);sndDraw();});
+  on.addEventListener("change",()=>setTimeout(sndDraw,50));
+  addEventListener("load",()=>{fillCities();azDraw();sndDraw();});
 })();
 
 /* ===== ☁️ account card (js/cloud.js): same data on the phone and on the web ===== */

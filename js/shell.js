@@ -108,9 +108,11 @@
      (adhkar.prefs: city, after, bed, alert) and its own prayer-time code (js/adhkar-times.js, generated from it).
      Switch: rafiq:azkarRemind on the hub (off by default → no permission prompt for people who don't want it). */
   const PN = { fajr: "الفجر", dhuhr: "الظهر", asr: "العصر", maghrib: "المغرب", isha: "العشاء" };
+  // rafiq:azkarRemind = { on, prayers: {fajr: true, …} (missing = on), sleep: true, sleepBefore: 15 }
   function azkarAlerts() {
     const on = load("azkarRemind", null), A = window.AdhkarTimes;
     if (!on || !on.on || !A) return [];
+    const prayers = on.prayers || {}, sleepOn = on.sleep !== false, before = on.sleepBefore == null ? 15 : +on.sleepBefore;
     const P = { city: 0, after: 10, bed: "23:00", alert: true };
     try { Object.assign(P, JSON.parse(localStorage.getItem("adhkar.prefs")) || {}); } catch (e) {}
     if (P.alert === false) return [];
@@ -120,11 +122,13 @@
       const d = new Date(); d.setDate(d.getDate() + i);
       const T = A.prayerTimes(d, c[1], c[2], c[3]);
       for (const k of Object.keys(PN)) {
-        out.push({ key: "azkar:" + ymd(d) + ":" + k, when: new Date(+T[k] + (+P.after || 0) * 60000), title: "أذكار المسلم",
+        if (prayers[k] === false) continue;
+        out.push({ key: "azkar:" + ymd(d) + ":" + k, kind: "azkar", when: new Date(+T[k] + (+P.after || 0) * 60000), title: "أذكار المسلم",
           body: "حان وقت أذكار بعد صلاة " + PN[k], extra: { open: "adhkar.html" } });
       }
+      if (!sleepOn) continue;
       const bed = new Date(d); bed.setHours(bh, bm || 0, 0, 0); if (bh < 5) bed.setDate(bed.getDate() + 1);
-      out.push({ key: "azkar:" + ymd(d) + ":sleep", when: new Date(+bed - 15 * 60000), title: "أذكار المسلم",
+      out.push({ key: "azkar:" + ymd(d) + ":sleep", kind: "azkar", when: new Date(+bed - before * 60000), title: "أذكار المسلم",
         body: "اقترب موعد نومك، لا تنسَ أذكار النوم", extra: { open: "adhkar.html" } });
     }
     return out;
@@ -140,7 +144,7 @@
     for (let i = 0; i < 14; i++) {
       const when = new Date(); when.setDate(when.getDate() + i); when.setHours(hh, mm, 0, 0);
       const due = items.filter((x) => x.next <= ymd(when)).length;
-      out.push({ key: "remind:" + ymd(when), when, title: "رفيق القرآن",
+      out.push({ key: "remind:" + ymd(when), kind: "review", when, title: "رفيق القرآن",
         body: due ? "عندك " + reviewsTxt(due) + " النهارده في جدول الحفظ" : "ورد الحفظ والمراجعة مستنيك النهارده",
         extra: { open: due ? "hifz.html#schedule" : "hifz.html#home" } });
     }

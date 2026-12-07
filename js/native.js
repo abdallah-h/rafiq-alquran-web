@@ -35,13 +35,51 @@
     for (let i = 0; i < key.length; i++) h = (Math.imul(31, h) + key.charCodeAt(i)) | 0;
     return 1000 + (Math.abs(h) % 800000000);
   }
-  let channelReady = false;
+  /* Sound per reminder kind (from Munazzim: SoundsPlugin). A channel's sound is fixed once created, so the channel id
+     carries a hash of the sound (review_<h>, azkar_<h>); each alert also carries extra.ch so a sound change re-sends it
+     onto the new channel, then the old channels are deleted. Choice per device (rafiq:sounds — sound URIs are per phone).
+     uri "" = the phone's default notification sound, "silent" = vibrate only. */
+  const SND = () => P("Sounds");
+  const KINDS = {
+    review: { name: T("تذكير المراجعة", "Review reminder"), desc: T("تذكير يومي بمراجعات الحفظ", "Daily Hifz review reminder") },
+    azkar: { name: T("تنبيهات الأذكار", "Azkar reminders"), desc: T("بعد الصلاة وقبل النوم", "After prayers and before sleep") },
+  };
+  function getSounds() { try { return JSON.parse(localStorage.getItem("rafiq:sounds")) || {}; } catch (e) { return {}; } }
+  function channelFor(kind) {
+    if (!SND() || !KINDS[kind]) return CHANNEL;
+    const uri = (getSounds()[kind] || {}).uri || "";
+    return kind + "_" + (!uri ? "d" : uri === "silent" ? "s" : stableId(uri).toString(36));
+  }
+  let channelReady = "";
   async function ensureChannel() {
-    if (channelReady || !LN()) return;
+    if (!LN()) return;
+    const sig = Object.keys(KINDS).map(channelFor).join("|");
+    if (channelReady === sig) return;
     try {
       await LN().createChannel({ id: CHANNEL, name: T("التنبيهات", "Reminders"), importance: 5, visibility: 1, vibration: true });
-      channelReady = true;
-    } catch (e) {}
+      if (SND()) for (const k of Object.keys(KINDS)) {
+        await SND().ensureChannel({ id: channelFor(k), name: KINDS[k].name, description: KINDS[k].desc, uri: (getSounds()[k] || {}).uri || "" });
+      }
+      channelReady = sig;
+    } catch (e) { console.warn("[native] channels failed", e); }
+  }
+  async function dropOldSoundChannels() {
+    if (!SND()) return;
+    try { await SND().deleteChannels({ prefixes: Object.keys(KINDS).map((k) => k + "_"), keep: Object.keys(KINDS).map(channelFor) }); } catch (e) {}
+  }
+  // settings: Android's own sound picker (preview, default, silent built in) → save → re-plan onto the new channel
+  async function pickSound(kind) {
+    if (!SND()) return null;
+    const cur = getSounds()[kind] || {};
+    try {
+      const r = await SND().pick({ uri: cur.uri || "", title: KINDS[kind] ? KINDS[kind].name : "" });
+      if (!r || r.cancelled) return null;
+      const all = getSounds();
+      all[kind] = { uri: r.uri || "", title: r.title || "" };
+      localStorage.setItem("rafiq:sounds", JSON.stringify(all));
+      await rescheduleAll();
+      return all[kind];
+    } catch (e) { return null; }
   }
   async function ensurePermission() {
     if (!LN()) return false;
@@ -73,10 +111,11 @@
           // isExactNotification defaults to TRUE in local-notifications 8: without SCHEDULE_EXACT_ALARM (removed from the
           // manifest, see AndroidManifest.xml) schedule() then opens Settings ▸ «Alarms & reminders» and waits on it.
           // A daily review reminder is fine inexact (a few minutes late at most).
-          const o = { id: stableId(n.key), title: n.title, body: n.body || "", channelId: n.channelId || CHANNEL,
+          const ch = n.channelId || channelFor(n.kind);
+          const o = { id: stableId(n.key), title: n.title, body: n.body || "", channelId: ch,
                       schedule: { at: n.when, allowWhileIdle: true }, smallIcon: "ic_stat_icon", isExactNotification: n.exact === true };
           if (n.actionTypeId) o.actionTypeId = n.actionTypeId;
-          if (n.extra) o.extra = n.extra;
+          o.extra = Object.assign({}, n.extra || {}, { ch });   // channel in extra → a sound change re-sends the alert
           return o;
         });
       // Nothing to remind (reminders off) → never ask for the notification permission, just clear what's left.
@@ -101,13 +140,14 @@
                  && JSON.stringify(p.extra || {}) === JSON.stringify(n.extra || {}));
       });
       if (changed.length) await LN().schedule({ notifications: changed });
+      await dropOldSoundChannels();   // every alert is on the current sound channels now
       lastSig = sig;
       console.info("[native] alerts:", list.length, "wanted ·", changed.length, "sent ·", stale.length, "cancelled");
     } catch (e) { console.warn("[native] schedule failed", e); }
   }
   // what the schedule depends on — list your localStorage keys here
   // reminder settings (hub) + the Hifz review schedule (each review's next date)
-  const SIG_KEYS = ["rafiq:remind", "hifz:items", "rafiq:azkarRemind", "adhkar.prefs"];
+  const SIG_KEYS = ["rafiq:remind", "hifz:items", "rafiq:azkarRemind", "adhkar.prefs", "rafiq:sounds"];
   function inputSig() {
     const s = new Date().toDateString() + "|" + SIG_KEYS.map((k) => localStorage.getItem(k) || "").join("|");
     let h = 0;
@@ -162,6 +202,7 @@
     const orig = localStorage.setItem.bind(localStorage);
     localStorage.setItem = function (k, v) { orig(k, v); if (SIG_KEYS.includes(k)) queueReschedule(); };
   }
-  window.MZNative = { init, rescheduleAll, deviceStatus, openNotificationSettings, openBatterySettings, ensurePermission, exactAlarmsOk, askExactAlarms };
+  window.MZNative = { init, rescheduleAll, deviceStatus, openNotificationSettings, openBatterySettings, ensurePermission, exactAlarmsOk, askExactAlarms,
+    pickSound, getSounds, hasSounds: () => !!SND() };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
