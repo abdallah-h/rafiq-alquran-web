@@ -107,7 +107,7 @@
   }
   // what the schedule depends on — list your localStorage keys here
   // reminder settings (hub) + the Hifz review schedule (each review's next date)
-  const SIG_KEYS = ["rafiq:remind", "hifz:items"];
+  const SIG_KEYS = ["rafiq:remind", "hifz:items", "rafiq:azkarRemind", "adhkar.prefs"];
   function inputSig() {
     const s = new Date().toDateString() + "|" + SIG_KEYS.map((k) => localStorage.getItem(k) || "").join("|");
     let h = 0;

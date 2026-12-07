@@ -142,6 +142,7 @@
     <label class="set native-only"><span><b>تذكير يومي بالمراجعة</b><small>إشعار كل يوم بعدد مراجعات الحفظ اللي عليها الدور</small></span><input type="checkbox" class="sw" id="remOn"></label>
     <label class="set" id="remTimeRow" hidden><span><b>ميعاد التذكير</b><small>ممكن يتأخر دقايق قليلة عشان البطارية</small></span><input type="time" id="remTime" value="20:00"></label>
     <div class="note" id="remNote" hidden>الإشعارات مقفولة للتطبيق. <button type="button" id="remSettings">افتح إعدادات الإشعارات</button></div>
+    <label class="set native-only"><span><b>تنبيهات الأذكار</b><small>بعد كل صلاة، وقبل ميعاد نومك — حتى والتطبيق مقفول. المدينة والميعاد من إعدادات الأذكار</small></span><input type="checkbox" class="sw" id="azOn"></label>
     <label class="set native-only"><span><b>الشاشة تفضل منورة</b><small>وإنت بتقرا التفسير أو بتسمّع</small></span><input type="checkbox" class="sw" id="screenOn"></label>
   </section>
 
@@ -209,6 +210,11 @@ function goBack(){if(dlgResolve){closeDialog(false);return true;}return false;}
   on.onchange=apply;time.onchange=apply;
   document.getElementById("remSettings").onclick=()=>window.MZNative&&MZNative.openNotificationSettings();
   scr.onchange=()=>S.save("screen",scr.checked);
+  // Azkar reminders: same permission rule — asked only when switched on
+  const az=document.getElementById("azOn");az.checked=!!S.load("azkarRemind",{on:false}).on;
+  az.onchange=async()=>{let on=az.checked;note.hidden=true;
+    if(on&&window.MZNative&&S.isNative&&!(await MZNative.ensurePermission())){on=false;az.checked=false;note.hidden=false;}
+    S.save("azkarRemind",{on});if(window.MZNative)MZNative.rescheduleAll();};
 })();
 
 /* ===== ☁️ account card (js/cloud.js): same data on the phone and on the web ===== */
@@ -238,6 +244,7 @@ document.getElementById("acctBtns").onclick=async e=>{
 /* ===== bridge for js/native.js: the reminder list is built in js/shell.js (same on every page) ===== */
 window.MZApp={back:goBack,confirm:mzConfirm,alerts:RafiqShell.alerts};
 </script>
+<script src="js/adhkar-times.js"></script>
 <script src="js/web-config.js"></script>
 <script src="js/cloud.js" data-section="hub"></script>
 <script>if(window.RafiqCloud){RafiqCloud.onChange(acctUI);acctUI();}</script>

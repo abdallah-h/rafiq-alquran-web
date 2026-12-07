@@ -101,7 +101,36 @@
   const AR = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
   const reviewsTxt = (n) => n === 1 ? "مراجعة واحدة" : n === 2 ? "مراجعتين" : n <= 10 ? AR(n) + " مراجعات" : AR(n) + " مراجعة";
   const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  function alerts() {
+  function alerts() { return reviewAlerts().concat(azkarAlerts()); }
+
+  /* Azkar reminders as real notifications (the Azkar page itself only shows a banner while it's open): the same events
+     as its nextEvent() — each prayer + its «بعد الصلاة» delay, and 15 min before bedtime — with its own settings
+     (adhkar.prefs: city, after, bed, alert) and its own prayer-time code (js/adhkar-times.js, generated from it).
+     Switch: rafiq:azkarRemind on the hub (off by default → no permission prompt for people who don't want it). */
+  const PN = { fajr: "الفجر", dhuhr: "الظهر", asr: "العصر", maghrib: "المغرب", isha: "العشاء" };
+  function azkarAlerts() {
+    const on = load("azkarRemind", null), A = window.AdhkarTimes;
+    if (!on || !on.on || !A) return [];
+    const P = { city: 0, after: 10, bed: "23:00", alert: true };
+    try { Object.assign(P, JSON.parse(localStorage.getItem("adhkar.prefs")) || {}); } catch (e) {}
+    if (P.alert === false) return [];
+    const c = A.CITIES[P.city] || A.CITIES[0], out = [];
+    const [bh, bm] = String(P.bed || "23:00").split(":").map(Number);
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(); d.setDate(d.getDate() + i);
+      const T = A.prayerTimes(d, c[1], c[2], c[3]);
+      for (const k of Object.keys(PN)) {
+        out.push({ key: "azkar:" + ymd(d) + ":" + k, when: new Date(+T[k] + (+P.after || 0) * 60000), title: "أذكار المسلم",
+          body: "حان وقت أذكار بعد صلاة " + PN[k], extra: { open: "adhkar.html" } });
+      }
+      const bed = new Date(d); bed.setHours(bh, bm || 0, 0, 0); if (bh < 5) bed.setDate(bed.getDate() + 1);
+      out.push({ key: "azkar:" + ymd(d) + ":sleep", when: new Date(+bed - 15 * 60000), title: "أذكار المسلم",
+        body: "اقترب موعد نومك، لا تنسَ أذكار النوم", extra: { open: "adhkar.html" } });
+    }
+    return out;
+  }
+
+  function reviewAlerts() {
     const r = load("remind", null);
     if (!r || !r.on) return [];
     const [hh, mm] = String(r.time || "20:00").split(":").map(Number);
@@ -121,7 +150,7 @@
   if (isNative && P("LocalNotifications")) {
     listen(P("LocalNotifications"), "localNotificationActionPerformed", (e) => {
       const to = e && e.notification && e.notification.extra && e.notification.extra.open;
-      if (to && /^(hifz|tafsir)\.html(#[\w-]*)?$/.test(to)) location.href = to;
+      if (to && /^(hifz|tafsir|adhkar)\.html(#[\w-]*)?$/.test(to)) location.href = to;
     }).catch(() => {});
   }
 

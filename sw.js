@@ -3,11 +3,11 @@
    fresh copy in the background (stale-while-revalidate), so a new deploy shows up on the next open.
    VERSION is replaced by scripts/deploy-web.mjs on every deploy → the old cache is dropped. Google sign-in / Drive and
    EveryAyah audio are other sites: never cached, always from the network. */
-const VERSION = "20261207091940";
+const VERSION = "20261207092558";
 const CACHE = "rafiq-" + VERSION;
 const CORE = [
   "./", "index.html", "tafsir.html", "hifz.html", "adhkar.html", "privacy.html", "manifest.webmanifest",
-  "js/shell.js", "js/native.js", "js/cloud.js", "js/web-config.js", "js/hifz-nav.js", "js/hifz-tajweed.js",
+  "js/shell.js", "js/native.js", "js/cloud.js", "js/web-config.js", "js/adhkar-times.js", "js/hifz-nav.js", "js/hifz-tajweed.js",
   "css/hifz-theme.css", "css/adhkar-theme.css", "css/rafiq-fonts.css",
   "fonts/amiri-arabic-400-normal.woff2", "fonts/amiri-arabic-700-normal.woff2",
   "fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2", "fonts/ibm-plex-sans-arabic-arabic-600-normal.woff2",
