@@ -48,6 +48,7 @@
   .ic{flex:none;width:52px;height:52px;border-radius:13px;display:grid;place-items:center}
   .ic svg{width:28px;height:28px}
   .t1 .ic{background:var(--accentSoft);color:var(--accent)}.t2 .ic{background:var(--goldSoft);color:var(--gold)}
+  .t3 .ic{background:color-mix(in srgb,var(--accent) 10%,var(--goldSoft));color:var(--accent2)}
   .sec h2{margin:0;font-size:19px;font-weight:600}
   .sec .sub{margin:1px 0 8px;color:var(--ink3);font-size:13.5px}
   .tags{display:flex;flex-wrap:wrap;gap:6px}
@@ -120,6 +121,16 @@
     <span class="go">‹</span>
   </a>
 
+  <a class="sec t3" href="adhkar.html" id="goAdhkar">
+    <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="1.6"/><circle cx="17.3" cy="6.7" r="1.6"/><circle cx="19.5" cy="12" r="1.6"/><circle cx="17.3" cy="17.3" r="1.6"/><circle cx="6.7" cy="6.7" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="6.7" cy="17.3" r="1.6"/><path d="M12 18.5v3"/><circle cx="12" cy="17.4" r="1.2"/></svg></span>
+    <div>
+      <h2>أذكار المسلم</h2>
+      <p class="sub">من القرآن الكريم والسنة النبوية</p>
+      <div class="tags"><span>الصباح والمساء</span><span>بعد الصلاة</span><span>عدّاد للتسبيح</span><span>المفضلة</span></div>
+    </div>
+    <span class="go">‹</span>
+  </a>
+
   <section class="sets" id="acct" aria-label="حسابك على جوجل" hidden>
     <h3>☁️ حسابك على جوجل</h3>
     <div class="set"><span id="acctTxt"></span></div>
@@ -146,7 +157,7 @@
 /* ===== «كمّل» = the section + page opened last ===== */
 (function(){
   let last=null;try{last=JSON.parse(localStorage.getItem("rafiq:last")||"null");}catch(e){}
-  const NAMES={tafsir:"التفسير",hifz:"الحفظ والتسميع"};
+  const NAMES={tafsir:"التفسير",hifz:"الحفظ والتسميع",adhkar:"أذكار المسلم"};
   if(last&&NAMES[last.sec]&&/^(#[^<>"']*)?$/.test(last.hash||"")){
     const a=document.getElementById("cont");
     a.href=last.sec+".html"+(last.hash||"");
@@ -207,7 +218,7 @@ function acctUI(){
   const ago=t=>{if(!t)return "لسه";const m=Math.round((Date.now()-t)/60000);return m<1?"دلوقتي":m<60?"من "+m+" دقيقة":m<1440?"من "+Math.round(m/60)+" ساعة":new Date(t).toLocaleDateString("ar-EG");};
   const txt=document.getElementById("acctTxt"),btns=document.getElementById("acctBtns");
   if(!i.signedIn){
-    txt.innerHTML=i.state==="signing-in"?"بيفتح جوجل…":`سجّل دخول بحساب جوجل عشان علاماتك وملاحظاتك وتقدّمك في الحفظ يبقوا نفس الحاجة على الموبايل وعلى الكمبيوتر، ومحفوظين في Google Drive بتاعك.${i.state==="error"?`<br><span class="acct-err">⚠️ ${esc(acctErr(i.error))}</span>`:""}`;
+    txt.innerHTML=i.state==="signing-in"?"بيفتح جوجل…":`سجّل دخول بحساب جوجل عشان علاماتك وملاحظاتك وتقدّمك في الحفظ ومتابعة أذكارك يبقوا نفس الحاجة على الموبايل وعلى الكمبيوتر، ومحفوظين في Google Drive بتاعك.${i.state==="error"?`<br><span class="acct-err">⚠️ ${esc(acctErr(i.error))}</span>`:""}`;
     btns.innerHTML=`<button class="btn" data-a="in">سجّل دخول بجوجل</button>`;
   }else{
     txt.innerHTML=`الحساب: <b>${esc(i.email)}</b><br>آخر مزامنة: ${i.state==="syncing"?"بيزامن دلوقتي…":esc(ago(i.lastSync))}${i.state==="error"?`<br><span class="acct-err">⚠️ ${esc(acctErr(i.error))}</span>`:""}`;

@@ -169,10 +169,16 @@
       rawSet("rafiq:theme", JSON.stringify(t));
       if (t === "auto") localStorage.removeItem("tafsir:theme"); else rawSet("tafsir:theme", JSON.stringify(t));
       rawSet("hifz:theme", JSON.stringify(t === "sepia" ? "light" : t));
-      stamp("tafsir:theme"); stamp("hifz:theme");
+      // Azkar keeps its theme inside its settings object (adhkar.prefs.theme: auto/light/dark)
+      let ap = {};
+      try { ap = JSON.parse(localStorage.getItem("adhkar.prefs")) || {}; } catch (e) {}
+      ap.theme = t === "sepia" ? "light" : t;
+      rawSet("adhkar.prefs", JSON.stringify(ap));
+      stamp("tafsir:theme"); stamp("hifz:theme"); stamp("adhkar.prefs");
     } catch (e) {}
     syncing = false;
   }
+  const forSection = (t) => (t === "sepia" ? "light" : t);
   function getTheme() {
     try { const t = JSON.parse(localStorage.getItem("rafiq:theme")); return THEMES.includes(t) ? t : "auto"; } catch (e) { return "auto"; }
   }
@@ -184,14 +190,15 @@
   // also per key (rafiq:kt:<section> = {key: time of last write or delete}) so the sync can merge item by item
   function stamp(k) {
     if (quiet) return;
-    const g = /^(tafsir|hifz):/.exec(k);
+    // section keys: tafsir:* , hifz:* , adhkar.* (the Azkar app names its keys with a dot)
+    const g = /^(tafsir|hifz):|^(adhkar)\./.exec(k);
     if (!g) return;
-    const now = Date.now();
-    rawSet("rafiq:t:" + g[1], String(now));
+    const sec = g[1] || g[2], now = Date.now();
+    rawSet("rafiq:t:" + sec, String(now));
     let kt = {};
-    try { kt = JSON.parse(localStorage.getItem("rafiq:kt:" + g[1])) || {}; } catch (e) {}
+    try { kt = JSON.parse(localStorage.getItem("rafiq:kt:" + sec)) || {}; } catch (e) {}
     kt[k] = now;
-    rawSet("rafiq:kt:" + g[1], JSON.stringify(kt));
+    rawSet("rafiq:kt:" + sec, JSON.stringify(kt));
     if (window.RafiqCloud) window.RafiqCloud.changed();
   }
   try {
@@ -199,6 +206,10 @@
       rawSet(k, v);
       stamp(k);
       if (!syncing && !quiet && (k === "tafsir:theme" || k === "hifz:theme")) { try { setTheme(JSON.parse(v)); } catch (e) {} }
+      // Azkar saves all its settings at once: follow its theme only when it really differs (sepia shows as light there)
+      if (!syncing && !quiet && k === "adhkar.prefs") {
+        try { const at = JSON.parse(v).theme; if (THEMES.includes(at) && at !== forSection(getTheme())) setTheme(at); } catch (e) {}
+      }
     };
     localStorage.removeItem = function (k) { rawRemove(k); stamp(k); };
   } catch (e) {}
@@ -206,7 +217,7 @@
   if (SEC === "hub") return;
 
   /* ---------- section: hash stack ---------- */
-  const HOME = { tafsir: "#/", hifz: "#home" }[SEC] || "";
+  const HOME = { tafsir: "#/", hifz: "#home", adhkar: "" }[SEC] || "";
   const norm = (h) => (!h || h === "#" || h === HOME ? "" : h);
   const stack = [norm(location.hash)];
   let goingBack = false;

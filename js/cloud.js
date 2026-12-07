@@ -4,6 +4,7 @@
    account's Drive — it can't see any other file. Everything is in one visible folder, FOLDER (drive.google.com):
      التفسير — بيانات.json            every tafsir:* key (bookmarks, notes, reading place, quiz scores…)
      الحفظ والتسميع — بيانات.json      every hifz:* key (review schedule, khatma progress, tests, streak…)
+     أذكار المسلم — بيانات.json        every adhkar.* key (today's counts, favourites, settings)
    Each file: { app, pid, t, keys: { key: value }, kt: { key: time } } + appProperties { app, kind: "data", pid, t }.
 
    Merged ITEM BY ITEM: shell.js records when each key was last written or deleted (rafiq:kt:<section>); on sync each
@@ -49,7 +50,8 @@
   var FOLDER = "رفيق القرآن — بياناتي";
   var APP = "rafiq-alquran";
   var KEY = "rafiq:cloud";
-  var SECTIONS = { tafsir: "التفسير", hifz: "الحفظ والتسميع" };   // pid → file title; keys = "<pid>:*"
+  var SECTIONS = { tafsir: "التفسير", hifz: "الحفظ والتسميع", adhkar: "أذكار المسلم" };   // pid → file title
+  var PFX = { tafsir: "tafsir:", hifz: "hifz:", adhkar: "adhkar." };                     // its keys (Azkar uses a dot)
   var PAGE = (document.currentScript && document.currentScript.dataset.section) || (window.RafiqShell && RafiqShell.section) || "hub";
 
   var ls = window.localStorage;
@@ -65,7 +67,7 @@
   /* this device's copy of a section: its keys + when they last changed (stamped by shell.js) */
   function localData(pid) {
     var keys = {};
-    for (var i = 0; i < ls.length; i++) { var k = ls.key(i); if (k && k.indexOf(pid + ":") === 0) keys[k] = ls.getItem(k); }
+    for (var i = 0; i < ls.length; i++) { var k = ls.key(i); if (k && k.indexOf(PFX[pid]) === 0) keys[k] = ls.getItem(k); }
     return { keys: keys, t: +ls.getItem("rafiq:t:" + pid) || 0 };
   }
   function localTimes(pid) { try { return JSON.parse(ls.getItem("rafiq:kt:" + pid)) || {}; } catch (e) { return {}; } }
@@ -75,9 +77,9 @@
     if (S && S.quiet) S.quiet(true);
     try {
       var drop = [];
-      for (var i = 0; i < ls.length; i++) { var k = ls.key(i); if (k && k.indexOf(pid + ":") === 0 && !(k in keys)) drop.push(k); }
+      for (var i = 0; i < ls.length; i++) { var k = ls.key(i); if (k && k.indexOf(PFX[pid]) === 0 && !(k in keys)) drop.push(k); }
       drop.forEach(function (k) { ls.removeItem(k); });
-      Object.keys(keys).forEach(function (k) { if (k.indexOf(pid + ":") === 0 && ls.getItem(k) !== keys[k]) ls.setItem(k, keys[k]); });
+      Object.keys(keys).forEach(function (k) { if (k.indexOf(PFX[pid]) === 0 && ls.getItem(k) !== keys[k]) ls.setItem(k, keys[k]); });
       ls.setItem("rafiq:kt:" + pid, JSON.stringify(kt));
     } finally { if (S && S.quiet) S.quiet(false); }
   }

@@ -1,0 +1,28 @@
+/* ============================================================
+   Azkar section on the shared رفيق القرآن design (the Tafsir's): cream paper / dark green-grey, IBM Plex Sans Arabic
+   for the interface, Amiri for the dhikr text (like the Tafsir's reading text). Each category keeps its own accent hue
+   (--h, set per category by the app) — that colour coding is part of how the Azkar app reads.
+   Loaded after the app's own <style> (build-www.mjs puts it right before </head>), so these equal selectors win.
+============================================================ */
+:root{
+  --bg:#f6f3ec; --surface:#fffdf8; --ink:#24211c; --muted:#5d564a; --line:#e4dccb;
+  --f-ui:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif;
+  --f-display:var(--f-ui);
+  --f-text:'Amiri','Traditional Arabic','IBM Plex Sans Arabic',serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#12161a; --surface:#181e23; --ink:#e7e3da; --muted:#b5ae9f; --line:#283139; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#12161a; --surface:#181e23; --ink:#e7e3da; --muted:#b5ae9f; --line:#283139; color-scheme:dark;
+}
+body{-webkit-font-smoothing:antialiased}
+
+/* home button (= the other sections' icon button) */
+.masthead{align-items:center}
+.rafiq-home{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:11px;color:var(--muted);text-decoration:none;border:1px solid transparent}
+.rafiq-home:hover,.rafiq-home:active{background:var(--surface);border-color:var(--line)}
+.rafiq-home svg{width:22px;height:22px}
