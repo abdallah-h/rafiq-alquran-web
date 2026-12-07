@@ -87,6 +87,39 @@
     window.SpeechRecognition = window.webkitSpeechRecognition = NativeSpeechRecognition;
   }
 
+  /* ---------- digits: show 0-9 everywhere instead of Arabic-Indic ٠-٩ (and Persian ۰-۹) ----------
+     A display layer, so the three source apps stay verbatim: every text node (and placeholder / title / aria-label /
+     the page title) is converted when the page is drawn and whenever an app writes new text (MutationObserver).
+     The Quran's ayah-number markers are numbers too, so they change as well. Typed input values are left alone. */
+  const DIG = /[٠-٩۰-۹]/;
+  const latin = (s) => String(s).replace(/[٠-٩۰-۹]/g, (c) => String.fromCharCode(48 + (c.charCodeAt(0) & 0xF)));
+  const SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1 };
+  const ATTRS = ["placeholder", "title", "aria-label"];
+  function fixNode(n) {
+    if (n.nodeType === 3) { if (DIG.test(n.data) && !(n.parentNode && SKIP[n.parentNode.nodeName])) n.data = latin(n.data); return; }
+    if (n.nodeType !== 1 || SKIP[n.nodeName]) return;
+    for (const a of ATTRS) { const v = n.getAttribute(a); if (v && DIG.test(v)) n.setAttribute(a, latin(v)); }
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+    for (let t = w.nextNode(); t; t = w.nextNode()) if (DIG.test(t.data) && !SKIP[t.parentNode.nodeName]) t.data = latin(t.data);
+    if (n.querySelectorAll) n.querySelectorAll("[placeholder],[title],[aria-label]").forEach((e) => {
+      for (const a of ATTRS) { const v = e.getAttribute(a); if (v && DIG.test(v)) e.setAttribute(a, latin(v)); }
+    });
+  }
+  function latinDigits() {
+    if (!document.body) return;
+    fixNode(document.body);
+    if (DIG.test(document.title)) document.title = latin(document.title);
+    new MutationObserver((ms) => {
+      for (const m of ms) {
+        if (m.type === "characterData") { if (DIG.test(m.target.data)) fixNode(m.target); }
+        else if (m.type === "attributes") { const v = m.target.getAttribute(m.attributeName); if (v && DIG.test(v)) m.target.setAttribute(m.attributeName, latin(v)); }
+        else m.addedNodes.forEach(fixNode);
+      }
+      if (DIG.test(document.title)) document.title = latin(document.title);
+    }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", latinDigits); else latinDigits();
+
   /* ---------- web version: installable + offline (sw.js keeps a copy of every page) ---------- */
   if (!isNative && "serviceWorker" in navigator && location.protocol === "https:") {
     addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
@@ -98,7 +131,7 @@
   /* ---------- daily review reminder → native.js schedules MZApp.alerts() ----------
      rafiq:remind = {on, time:"HH:MM"}. One notification a day for the next 14 days; the text counts the Hifz reviews
      due that day (hifz:items[].next ≤ day, sample items excluded). native.js re-plans when either key changes. */
-  const AR = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+  const AR = (n) => String(n);   // notifications use 0-9 like the pages (see «digits» above)
   const reviewsTxt = (n) => n === 1 ? "مراجعة واحدة" : n === 2 ? "مراجعتين" : n <= 10 ? AR(n) + " مراجعات" : AR(n) + " مراجعة";
   const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   function alerts() { return reviewAlerts().concat(azkarAlerts()); }
